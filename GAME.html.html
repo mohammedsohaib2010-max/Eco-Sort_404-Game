@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Eco-Sort!</title>
+
+<style>
+  body {
+    margin: 0;
+    background: linear-gradient(#ffeb86, #ffeb86);
+    font-family: Arial, sans-serif;
+    text-align: center;
+  }
+
+  h1 {
+    color: #000100;
+    margin: 10px;
+  }
+
+  canvas {
+    background: linear-gradient(#54f0a7, #194ee1);
+    display: block;
+    margin: 0 auto;
+    border: 3px solid #2e7d32;
+  }
+
+  button {
+    margin: 10px;
+    padding: 10px 24px;
+    font-size: 16px;
+    background: #2e7d32;
+    color: rgb(255, 255, 255);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #eff0ef;
+  }
+
+  .info {
+    color: #000000;
+    font-weight: bold;
+  }
+</style>
+</head>
+
+<body>
+
+<h1> Eco Sort!</h1>
+<canvas id="gameCanvas" width="600" height="500"></canvas>
+<div class="info"> Move the waste into the correct recycling bin.The more points you get the better the rewards!</div>
+<button onclick="restartGame()"> Restart</button>
+
+<audio id="bgMusic" loop autoplay>
+  <source src="https://cdn.pixabay.com/audio/2022/10/30/audio_4c7c1b9e2d.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const music = document.getElementById("bgMusic");
+
+let score, gameOver, waste, fallSpeed;
+let keys = {};
+
+// Waste images
+const trashTypes = [
+  {
+    type: "paper",
+    img: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='30' height='38' x='5' y='1' rx='3' fill='%23eceff1' stroke='%2390a4ae'/></svg>"
+  },
+  {
+    type: "plastic",
+    img: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='18' height='36' x='11' y='2' rx='8' fill='%2342a5f5'/></svg>"
+  },
+  {
+    type: "glass",
+    img: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='16' height='36' x='12' y='2' rx='4' fill='%2366bb6a'/></svg>"
+  }
+];
+
+// Bin images
+const binImages = {
+  paper: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='100'><rect x='15' y='30' width='90' height='60' rx='8' fill='%23b0bec5'/><rect x='10' y='20' width='100' height='15' rx='6' fill='%2390a4ae'/></svg>",
+  plastic: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='100'><rect x='15' y='30' width='90' height='60' rx='8' fill='%2364b5f6'/><rect x='10' y='20' width='100' height='15' rx='6' fill='%2342a5f5'/></svg>",
+  glass: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='100'><rect x='15' y='30' width='90' height='60' rx='8' fill='%2381c784'/><rect x='10' y='20' width='100' height='15' rx='6' fill='%2366bb6a'/></svg>"
+};
+
+const bins = [
+  { type: "paper",   x: 40,  label: "PAPER" },
+  { type: "plastic", x: 240, label: "PLASTIC" },
+  { type: "glass",   x: 440, label: "GLASS" }
+];
+
+// Load bin images
+bins.forEach(bin => {
+  bin.image = new Image();
+  bin.image.src = binImages[bin.type];
+});
+
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+function createWaste() {
+  const t = trashTypes[Math.floor(Math.random() * trashTypes.length)];
+  const img = new Image();
+  img.src = t.img;
+
+  return {
+    x: canvas.width / 2 - 20,
+    y: -40,
+    size: 40,
+    moveSpeed: 2.5,
+    type: t.type,
+    image: img
+  };
+}
+
+function restartGame() {
+  score = 0;
+  fallSpeed = 1.8;
+  gameOver = false;
+  waste = createWaste();
+  music.currentTime = 0;
+  music.play();
+}
+
+function update() {
+  if (gameOver) return;
+
+  if (keys["ArrowLeft"]) waste.x -= waste.moveSpeed;
+  if (keys["ArrowRight"]) waste.x += waste.moveSpeed;
+
+  waste.x = Math.max(0, Math.min(canvas.width - waste.size, waste.x));
+
+  fallSpeed = 1.8 + score * 0.08;
+  waste.y += fallSpeed;
+
+  if (waste.y + waste.size >= 435) {
+    let correct = false;
+
+    bins.forEach(bin => {
+      if (
+        waste.x + waste.size / 2 > bin.x &&
+        waste.x + waste.size / 2 < bin.x + 120 &&
+        waste.type === bin.type
+      ) {
+        correct = true;
+      }
+    });
+
+    if (correct) {
+      score++;
+      waste = createWaste();
+    } else {
+      gameOver = true;
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.drawImage(waste.image, waste.x, waste.y, waste.size, waste.size);
+
+  bins.forEach(bin => {
+    ctx.drawImage(bin.image, bin.x, 400, 120, 100);
+    ctx.fillStyle = "#1b5e20";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText(bin.label, bin.x + 28, 395);
+  });
+
+  ctx.fillStyle = "#1b5e20";
+  ctx.font = "18px Arial";
+  ctx.fillText("Score: " + score, 10, 25);
+
+  if (gameOver) {
+    ctx.fillStyle = "red";
+    ctx.font = "32px Arial";
+    ctx.fillText("Game Over", 210, 230);
+    ctx.font = "18px Arial";
+    ctx.fillText("Press Restart to try again", 185, 265);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+restartGame();
+loop();
+</script>
+
+
+
+</body>
+</html>
+
+
+
